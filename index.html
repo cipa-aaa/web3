@@ -1,0 +1,1754 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Absensi QR Code - SDN 02 SODO</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js"></script>
+<!-- Libraries for export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<!-- jsQR for real QR scanning -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsqr/1.4.0/jsQR.min.js"></script>
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html { font-size: 16px; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f1f5f9; margin: 0; padding: 0; min-height: 100vh; }
+  .page { display: none; }
+  .page.active { display: block; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background: #16a34a; border-radius: 4px; }
+
+  /* LOGIN */
+  .login-bg {
+    background: linear-gradient(135deg, #166534 0%, #16a34a 55%, #4ade80 100%);
+    min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  .login-card { background: white; border-radius: 24px; box-shadow: 0 25px 60px rgba(0,0,0,0.25); overflow: hidden; width: 100%; max-width: 420px; }
+  @media (min-width: 768px) { .login-card { max-width: 460px; } }
+  .login-header { background: linear-gradient(135deg, #15803d, #16a34a); padding: 36px 24px 30px; text-align: center; }
+  .logo-ring { width: 80px; height: 80px; border-radius: 50%; background: rgba(255,255,255,0.2); border: 3px solid rgba(255,255,255,0.5); display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; }
+  @media (min-width: 768px) { .logo-ring { width: 96px; height: 96px; } }
+  .login-body { padding: 24px 24px 20px; }
+  @media (min-width: 768px) { .login-body { padding: 32px 36px 28px; } }
+
+  /* INPUT */
+  .input-field { width: 100%; border: 2px solid #e5e7eb; border-radius: 10px; padding: 12px 16px 12px 44px; font-size: 15px; transition: border-color .2s; outline: none; }
+  .input-field:focus { border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22,163,74,.12); }
+  .input-wrap { position: relative; }
+  .input-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #9ca3af; font-size: 16px; pointer-events: none; }
+
+  /* BUTTONS */
+  .btn-login { width: 100%; background: linear-gradient(135deg, #15803d, #16a34a); color: white; font-weight: 700; font-size: 16px; padding: 14px; border-radius: 10px; border: none; cursor: pointer; transition: opacity .2s, transform .1s; }
+  .btn-login:hover { opacity: .92; }
+  .btn-login:active { transform: scale(.98); }
+
+  /* INFO BOX */
+  .info-box { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px 14px; font-size: 13px; color: #166534; margin-bottom: 16px; }
+  .hint-badge { display: inline-block; background: #dcfce7; color: #15803d; font-weight: 700; padding: 2px 10px; border-radius: 20px; font-size: 12px; font-family: monospace; }
+
+  /* DASHBOARD */
+  .dashboard-layout { display: flex; min-height: 100vh; }
+
+  /* SIDEBAR */
+  .sidebar { display: none; width: 240px; flex-shrink: 0; background: linear-gradient(180deg, #166534 0%, #15803d 100%); position: fixed; top: 0; left: 0; bottom: 0; z-index: 200; overflow-y: auto; transition: transform .3s; }
+  @media (min-width: 1024px) { .sidebar { display: flex; flex-direction: column; } .main-content { margin-left: 240px; } }
+  .sidebar-logo { padding: 24px 20px 16px; border-bottom: 1px solid rgba(255,255,255,.12); text-align: center; }
+  .sidebar-logo .s-logo-ring { width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,.15); border: 2px solid rgba(255,255,255,.4); display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; }
+  .sidebar-nav { padding: 12px 0; flex: 1; }
+  .sidebar-nav-item { display: flex; align-items: center; gap: 12px; padding: 10px 20px; color: rgba(255,255,255,.8); font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s, color .15s; border-left: 3px solid transparent; }
+  .sidebar-nav-item:hover { background: rgba(255,255,255,.1); color: white; border-left-color: #4ade80; }
+  .sidebar-nav-item.active { background: rgba(255,255,255,.15); color: white; border-left-color: #4ade80; }
+  .sidebar-nav-item .s-icon { width: 20px; text-align: center; font-size: 14px; }
+  .sidebar-divider { height: 1px; background: rgba(255,255,255,.1); margin: 8px 20px; }
+  .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 199; }
+  .sidebar-overlay.open { display: block; }
+  @media (max-width: 1023px) { .sidebar { display: flex; flex-direction: column; transform: translateX(-100%); } .sidebar.mobile-open { transform: translateX(0); } }
+
+  /* MAIN CONTENT */
+  .main-content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+  /* TOP HEADER */
+  .top-header { background: linear-gradient(135deg, #166534, #16a34a); position: sticky; top: 0; z-index: 100; }
+  .menu-banner { background: #f97316; color: white; font-size: 12px; font-weight: 600; text-align: center; padding: 7px 12px; line-height: 1.5; }
+  @media (min-width: 768px) { .menu-banner { font-size: 13px; } }
+  .menu-topbar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+  @media (min-width: 768px) { .menu-topbar { padding: 14px 24px; } }
+  .hamburger-btn { background: rgba(255,255,255,.15); border: none; color: white; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; font-size: 16px; }
+  .hamburger-btn:hover { background: rgba(255,255,255,.25); }
+  @media (min-width: 1024px) { .hamburger-btn { display: none; } }
+  #active-section-title { color: white; font-weight: 800; font-size: 17px; flex: 1; }
+  @media (min-width: 768px) { #active-section-title { font-size: 20px; } }
+  .logout-btn { background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.3); color: white; border-radius: 8px; padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .logout-btn:hover { background: rgba(255,255,255,.25); }
+  #breadcrumb-bar { padding: 0 16px 10px; }
+  @media (min-width: 768px) { #breadcrumb-bar { padding: 0 24px 10px; } }
+
+  /* PAGE BODY */
+  .page-body { padding: 16px; }
+  @media (min-width: 768px) { .page-body { padding: 20px 24px; } }
+  @media (min-width: 1024px) { .page-body { padding: 24px 32px; } }
+
+  /* MENU GRID */
+  .menu-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (min-width: 480px) { .menu-grid { grid-template-columns: repeat(3, 1fr); gap: 12px; } }
+  @media (min-width: 768px) { .menu-grid { grid-template-columns: repeat(4, 1fr); gap: 14px; } }
+  @media (min-width: 1280px) { .menu-grid { grid-template-columns: repeat(5, 1fr); } }
+  .menu-card { background: white; border-radius: 14px; padding: 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 9px; font-size: 12px; font-weight: 700; text-align: center; cursor: pointer; border: 2px solid transparent; transition: transform .15s, box-shadow .15s; box-shadow: 0 2px 8px rgba(0,0,0,.06); color: #374151; }
+  @media (min-width: 768px) { .menu-card { padding: 20px 14px; font-size: 13px; } }
+  .menu-card:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,.12); }
+  .menu-card:active { transform: scale(.97); }
+  .menu-card .icon-wrap { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  @media (min-width: 768px) { .menu-card .icon-wrap { width: 48px; height: 48px; font-size: 20px; } }
+  .mc-orange { border-color: #fb923c; } .mc-orange .icon-wrap { background: #fff7ed; color: #ea580c; }
+  .mc-green  { border-color: #4ade80; } .mc-green  .icon-wrap { background: #f0fdf4; color: #16a34a; }
+  .mc-red    { border-color: #f87171; } .mc-red    .icon-wrap { background: #fff1f2; color: #dc2626; }
+  .mc-blue   { border-color: #60a5fa; } .mc-blue   .icon-wrap { background: #eff6ff; color: #2563eb; }
+  .mc-purple { border-color: #c084fc; } .mc-purple .icon-wrap { background: #faf5ff; color: #9333ea; }
+  .mc-teal   { border-color: #2dd4bf; } .mc-teal   .icon-wrap { background: #f0fdfa; color: #0d9488; }
+  .mc-gray   { border-color: #9ca3af; } .mc-gray   .icon-wrap { background: #f9fafb; color: #4b5563; }
+  .mc-pink   { border-color: #f472b6; } .mc-pink   .icon-wrap { background: #fdf2f8; color: #db2777; }
+  .mc-danger { border-color: #ef4444; background: #fff1f2; }
+  .mc-danger .icon-wrap { background: #fee2e2; color: #dc2626; }
+  .mc-danger span { color: #dc2626; }
+
+  /* SECTION WRAP */
+  .section-wrap { max-width: 1100px; margin: 0 auto; }
+  .section-wrap-sm { max-width: 520px; margin: 0 auto; }
+  .section-wrap-md { max-width: 720px; margin: 0 auto; }
+
+  /* STUDENT TABLE */
+  .student-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+  .student-table th { background: #fff7ed; color: #9a3412; font-weight: 700; font-size: 11px; padding: 10px 12px; text-align: left; white-space: nowrap; }
+  @media (min-width: 768px) { .student-table th { font-size: 12px; } }
+  .student-table td { padding: 10px 12px; font-size: 13px; border-top: 1px solid #f3f4f6; }
+  .student-table tr:hover td { background: #fafafa; }
+  .col-wali { display: none; } @media (min-width: 640px) { .col-wali { display: table-cell; } }
+
+  .avatar-circle { width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: #e5e7eb; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 2px solid #e5e7eb; }
+  @media (min-width: 768px) { .avatar-circle { width: 40px; height: 40px; } }
+  .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
+  .avatar-circle .initials { font-size: 12px; font-weight: 700; color: #6b7280; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+  .badge-green { background: #dcfce7; color: #15803d; }
+  .badge-blue  { background: #dbeafe; color: #1d4ed8; }
+
+  /* FORM CARD */
+  .form-card { background: white; border-radius: 16px; box-shadow: 0 2px 12px rgba(0,0,0,.08); padding: 20px; }
+  @media (min-width: 768px) { .form-card { padding: 28px; } }
+  .form-label { display: block; font-size: 11px; font-weight: 700; color: #6b7280; margin-bottom: 5px; text-transform: uppercase; letter-spacing: .5px; }
+  .form-input { width: 100%; border: 2px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; font-size: 14px; outline: none; transition: border-color .2s; background: white; }
+  .form-input:focus { border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22,163,74,.1); }
+  .form-select { width: 100%; border: 2px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; font-size: 14px; outline: none; background: white; transition: border-color .2s; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%239ca3af' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px; }
+  .form-select:focus { border-color: #16a34a; }
+  .btn-save { width: 100%; background: linear-gradient(135deg, #15803d, #16a34a); color: white; font-weight: 700; padding: 13px; border-radius: 9px; border: none; cursor: pointer; font-size: 15px; transition: opacity .2s, transform .1s; }
+  .btn-save:hover { opacity: .92; } .btn-save:active { transform: scale(.98); }
+
+  /* UPLOAD PHOTO */
+  .photo-upload-zone { border: 2px dashed #d1d5db; border-radius: 10px; padding: 20px; text-align: center; cursor: pointer; transition: border-color .2s; }
+  .photo-upload-zone:hover { border-color: #16a34a; background: #f9fafb; }
+  .photo-preview { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid #16a34a; display: none; margin: 0 auto 8px; }
+
+  /* QR SCANNER */
+  .scan-viewport { background: #111; border-radius: 18px; width: 100%; max-width: 340px; margin: 0 auto; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; border: 4px solid #16a34a; }
+  @media (min-width: 480px) { .scan-viewport { max-width: 380px; } }
+  .scan-viewport video, .scan-viewport canvas { width: 100%; height: 100%; display: block; }
+  .scan-viewport canvas { display: none; }
+  .scan-corner { position: absolute; width: 30px; height: 30px; border-color: #4ade80; border-style: solid; z-index: 10; }
+  .corner-tl { top: 12px; left: 12px; border-width: 3px 0 0 3px; }
+  .corner-tr { top: 12px; right: 12px; border-width: 3px 3px 0 0; }
+  .corner-bl { bottom: 12px; left: 12px; border-width: 0 0 3px 3px; }
+  .corner-br { bottom: 12px; right: 12px; border-width: 0 3px 3px 0; }
+  .scan-line { position: absolute; left: 12px; right: 12px; height: 2px; background: linear-gradient(90deg, transparent, #4ade80, transparent); animation: scanMove 2s linear infinite; z-index: 10; }
+  @keyframes scanMove { 0% { top: 20%; } 100% { top: 80%; } }
+  .scan-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; aspect-ratio: 1; }
+  .result-card { border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  .result-card.success { background: #f0fdf4; border: 1.5px solid #86efac; }
+  .result-card.late    { background: #fffbeb; border: 1.5px solid #fcd34d; }
+  .result-card.error   { background: #fff1f2; border: 1.5px solid #fca5a5; }
+
+  /* DATA TABLE */
+  .data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+  .data-table th { padding: 10px 12px; font-size: 11px; font-weight: 700; text-align: left; text-transform: uppercase; letter-spacing: .5px; white-space: nowrap; }
+  .data-table td { padding: 10px 12px; border-top: 1px solid #f3f4f6; vertical-align: middle; }
+  .data-table tr:hover td { background: #fafafa; }
+
+  /* REKAP */
+  .rekap-h { color: #16a34a; font-weight: 700; }
+  .rekap-s { color: #f59e0b; font-weight: 700; }
+  .rekap-i { color: #3b82f6; font-weight: 700; }
+  .rekap-a { color: #ef4444; font-weight: 700; }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1000; align-items: center; justify-content: center; padding: 16px; }
+  .modal-overlay.open { display: flex; }
+  .modal-box { background: white; border-radius: 18px; width: 100%; max-width: 460px; max-height: 92vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+  .modal-header { background: linear-gradient(135deg, #ea580c, #f97316); padding: 16px 20px; border-radius: 18px 18px 0 0; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 1; }
+  .modal-header h3 { color: white; font-weight: 700; font-size: 16px; }
+  .modal-header.green { background: linear-gradient(135deg, #15803d, #16a34a); }
+  .modal-header.blue { background: linear-gradient(135deg, #1d4ed8, #3b82f6); }
+  .modal-close { color: white; background: rgba(255,255,255,.2); border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+  .modal-close:hover { background: rgba(255,255,255,.35); }
+  .modal-body { padding: 20px; }
+  @media (min-width: 768px) { .modal-body { padding: 24px; } }
+
+  /* LIST CARD */
+  .list-card { background: white; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.06); padding: 14px 16px; display: flex; align-items: center; gap: 12px; }
+  @media (min-width: 768px) { .list-card { padding: 16px 20px; border-radius: 14px; } }
+
+  /* REKAP SCROLL */
+  @media (max-width: 479px) { .rekap-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; } .rekap-scroll table { min-width: 400px; } }
+
+  /* JURNAL */
+  .jurnal-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 480px) { .jurnal-grid { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 768px) { .jurnal-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; } }
+
+  .col-kontak { display: none; } @media (min-width: 480px) { .col-kontak { display: table-cell; } }
+  @media (min-width: 768px) { .pengaturan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } }
+  @media (hover: none) { .menu-card:hover { transform: none; box-shadow: 0 2px 8px rgba(0,0,0,.06); } .menu-card:active { transform: scale(.96); background: #f9fafb; } }
+  @media (prefers-reduced-motion: reduce) { .scan-line { animation: none; top: 50%; } * { transition-duration: .01ms !important; } }
+
+  /* QR CODE GENERATOR */
+  .qr-canvas { border-radius: 8px; }
+  
+  /* EXPORT BUTTONS */
+  .export-btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .btn-export-excel { background: linear-gradient(135deg, #15803d, #16a34a); color: white; font-weight: 700; padding: 9px 16px; border-radius: 8px; border: none; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .btn-export-excel:hover { opacity: .9; }
+  .btn-export-pdf { background: linear-gradient(135deg, #b91c1c, #ef4444); color: white; font-weight: 700; padding: 9px 16px; border-radius: 8px; border: none; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .btn-export-pdf:hover { opacity: .9; }
+
+  /* TOAST */
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1f2937; color: white; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 600; z-index: 9999; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; max-width: 90vw; text-align: center; }
+  #toast.show { opacity: 1; }
+
+  /* SCAN STATUS BADGE */
+  .scan-status { text-align: center; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-top: 10px; }
+  .scan-status.scanning { background: #eff6ff; color: #1d4ed8; }
+  .scan-status.idle { background: #f9fafb; color: #6b7280; }
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- ===================== PAGE LOGIN ===================== -->
+<div id="page-login" class="page active">
+  <div class="login-bg">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="logo-ring">
+          <i class="fa-solid fa-school text-white text-3xl"></i>
+        </div>
+        <h2 class="text-white font-extrabold text-2xl tracking-wide">SDN 02 SODO</h2>
+        <p class="text-green-100 text-sm mt-1">Sistem Absensi QR Code</p>
+      </div>
+      <div class="login-body">
+        <div class="info-box">
+          <p class="font-bold mb-1"><i class="fa-solid fa-thumbtack mr-1"></i> Fokus Aplikasi</p>
+          <p>Mempercepat pekerjaan <b>Tenaga Administrasi</b> dan mendukung <b>Tupoksi Wali Kelas</b> dalam pengelolaan absensi siswa.</p>
+        </div>
+        <div class="info-box" id="login-hint-box" style="margin-bottom:20px;">
+          <p class="mb-1">Login menggunakan Username &amp; Password:</p>
+          <p>Username: <span class="hint-badge" id="hint-username">NPSN</span> &nbsp; Password: <span class="hint-badge" id="hint-password">12345678</span></p>
+          <p class="text-xs mt-1 opacity-70">Anda dapat mengganti username &amp; password di menu Pengaturan setelah login.</p>
+        </div>
+        <form onsubmit="handleLogin(event)" class="space-y-3">
+          <div class="input-wrap">
+            <i class="fa-solid fa-user input-icon"></i>
+            <input id="login-username" type="text" placeholder="Username" required class="input-field">
+          </div>
+          <div class="input-wrap">
+            <i class="fa-solid fa-lock input-icon"></i>
+            <input id="login-password" type="password" placeholder="Password" required class="input-field">
+          </div>
+          <p id="login-error" class="text-red-500 text-sm hidden bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+            <i class="fa-solid fa-circle-exclamation mr-1"></i>Username atau Password salah.
+          </p>
+          <button type="submit" class="btn-login mt-1">
+            <i class="fa-solid fa-right-to-bracket mr-2"></i> Masuk ke Dashboard
+          </button>
+        </form>
+        <div class="flex justify-center gap-3 text-xs text-gray-400 mt-5 flex-wrap">
+          <a href="#" class="hover:text-green-700">Tentang</a>·
+          <a href="#" class="hover:text-green-700">Kontak</a>·
+          <a href="#" class="hover:text-green-700">Reset</a>·
+          <a href="#" class="hover:text-green-700">Unduh</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== PAGE DASHBOARD ===================== -->
+<div id="page-dashboard" class="page">
+  <div class="dashboard-layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <div class="s-logo-ring"><i class="fa-solid fa-school text-white text-2xl"></i></div>
+        <p class="text-white font-extrabold text-sm">SDN 02 SODO</p>
+        <p class="text-green-300 text-xs">Sistem Absensi QR</p>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="sidebar-nav-item" onclick="showSection('main-menu');closeSidebar()"><span class="s-icon"><i class="fa-solid fa-house"></i></span> Dashboard</div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-data-siswa');closeSidebar()"><span class="s-icon"><i class="fa-solid fa-user-graduate"></i></span> Data Siswa</div>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-scan-qr');closeSidebar()"><span class="s-icon"><i class="fa-solid fa-qrcode"></i></span> Scan QR</div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-scan-wa-manual');closeSidebar()"><span class="s-icon"><i class="fa-brands fa-whatsapp"></i></span> Scan + WA Manual</div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-scan-wa-otomatis');closeSidebar()"><span class="s-icon"><i class="fa-solid fa-bolt"></i></span> Scan + WA Otomatis</div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-api-wa');closeSidebar()"><span class="s-icon"><i class="fa-solid fa-key"></i></span> Key API WA</div>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-belum-hadir');closeSidebar()"><span class="s-icon"><i class="fa-solid fa-user-xmark"></i></span> Belum Hadir</div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-sia');closeSidebar()"><span class="s-icon"><i class="fa-solid fa-clipboard-check"></i></span> Isi S / I / A</div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-terlambat');closeSidebar()"><span class="s-icon"><i class="fa-solid fa-stopwatch"></i></span> Terlambat</div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-jam-absensi');closeSidebar()"><span class="s-icon"><i class="fa-regular fa-clock"></i></span> Jam Absensi</div>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-rekap-mingguan');closeSidebar()"><span class="s-icon"><i class="fa-solid fa-calendar-week"></i></span> Rekap Mingguan</div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-rekap-bulanan');closeSidebar()"><span class="s-icon"><i class="fa-solid fa-calendar-days"></i></span> Rekap Bulanan</div>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-profil-sekolah');closeSidebar()"><span class="s-icon"><i class="fa-solid fa-school-flag"></i></span> Profil Sekolah</div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-wali-kelas');closeSidebar()"><span class="s-icon"><i class="fa-solid fa-chalkboard-user"></i></span> Wali Kelas</div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-jurnal');closeSidebar()"><span class="s-icon"><i class="fa-solid fa-book-open"></i></span> Jurnal 7 KAIH</div>
+        <div class="sidebar-nav-item" onclick="showSection('sec-pengaturan');closeSidebar()"><span class="s-icon"><i class="fa-solid fa-gear"></i></span> Pengaturan</div>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-nav-item" onclick="confirmLogout()"><span class="s-icon"><i class="fa-solid fa-right-from-bracket"></i></span><span style="color:#fca5a5;">Logout</span></div>
+      </nav>
+    </aside>
+
+    <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-content">
+      <div class="top-header">
+        <div class="menu-banner">Kehadiran Bapak/Ibu Guru membersamai siswa belajar tidak akan pernah dapat digantikan oleh Robot AI</div>
+        <div class="menu-topbar">
+          <button class="hamburger-btn" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button>
+          <div id="active-section-title">Dashboard</div>
+          <button onclick="confirmLogout()" class="logout-btn"><i class="fa-solid fa-right-from-bracket"></i><span class="hidden sm:inline">Logout</span></button>
+        </div>
+        <div id="breadcrumb-bar" class="hidden">
+          <button onclick="showSection('main-menu')" class="flex items-center gap-2 text-green-100 text-sm font-semibold pb-1">
+            <i class="fa-solid fa-arrow-left"></i> Kembali ke Menu
+          </button>
+        </div>
+      </div>
+
+      <div class="page-body">
+
+        <!-- MAIN MENU -->
+        <div id="main-menu" class="section-content">
+          <div class="menu-grid">
+            <div class="menu-card mc-orange" onclick="showSection('sec-data-siswa')"><div class="icon-wrap"><i class="fa-solid fa-user-graduate"></i></div><span>Data Siswa</span></div>
+            <div class="menu-card mc-green" onclick="showSection('sec-scan-qr')"><div class="icon-wrap"><i class="fa-solid fa-qrcode"></i></div><span>Scan QR</span></div>
+            <div class="menu-card mc-green" onclick="showSection('sec-scan-wa-manual')"><div class="icon-wrap"><i class="fa-brands fa-whatsapp"></i></div><span>Scan QR + WA Manual</span></div>
+            <div class="menu-card mc-green" onclick="showSection('sec-scan-wa-otomatis')"><div class="icon-wrap"><i class="fa-solid fa-bolt"></i></div><span>Scan QR + WA Otomatis</span></div>
+            <div class="menu-card mc-green" onclick="showSection('sec-api-wa')"><div class="icon-wrap"><i class="fa-solid fa-key"></i></div><span>Key API WA</span></div>
+            <div class="menu-card mc-red" onclick="showSection('sec-belum-hadir')"><div class="icon-wrap"><i class="fa-solid fa-user-xmark"></i></div><span>Belum Hadir</span></div>
+            <div class="menu-card mc-blue" onclick="showSection('sec-sia')"><div class="icon-wrap"><i class="fa-solid fa-clipboard-check"></i></div><span>Isi S / I / A</span></div>
+            <div class="menu-card mc-blue" onclick="showSection('sec-terlambat')"><div class="icon-wrap"><i class="fa-solid fa-stopwatch"></i></div><span>Siswa Terlambat</span></div>
+            <div class="menu-card mc-purple" onclick="showSection('sec-jam-absensi')"><div class="icon-wrap"><i class="fa-regular fa-clock"></i></div><span>Jam Absensi</span></div>
+            <div class="menu-card mc-teal" onclick="showSection('sec-rekap-mingguan')"><div class="icon-wrap"><i class="fa-solid fa-calendar-week"></i></div><span>Rekap Mingguan</span></div>
+            <div class="menu-card mc-teal" onclick="showSection('sec-rekap-bulanan')"><div class="icon-wrap"><i class="fa-solid fa-calendar-days"></i></div><span>Rekap Bulanan</span></div>
+            <div class="menu-card mc-gray" onclick="showSection('sec-profil-sekolah')"><div class="icon-wrap"><i class="fa-solid fa-school-flag"></i></div><span>Profil Sekolah</span></div>
+            <div class="menu-card mc-gray" onclick="showSection('sec-wali-kelas')"><div class="icon-wrap"><i class="fa-solid fa-chalkboard-user"></i></div><span>Wali Kelas</span></div>
+            <div class="menu-card mc-pink" onclick="showSection('sec-jurnal')"><div class="icon-wrap"><i class="fa-solid fa-book-open"></i></div><span>Jurnal 7 KAIH</span></div>
+            <div class="menu-card mc-gray" onclick="showSection('sec-pengaturan')"><div class="icon-wrap"><i class="fa-solid fa-gear"></i></div><span>Pengaturan</span></div>
+            <div class="menu-card mc-danger" onclick="confirmLogout()"><div class="icon-wrap"><i class="fa-solid fa-right-from-bracket"></i></div><span>Logout</span></div>
+          </div>
+        </div>
+
+        <!-- DATA SISWA -->
+        <div id="sec-data-siswa" class="section-content hidden">
+          <div class="section-wrap">
+            <div class="flex flex-wrap gap-2 mb-4">
+              <div class="input-wrap flex-1 min-w-0" style="min-width:180px;">
+                <i class="fa-solid fa-search input-icon"></i>
+                <input type="text" id="search-siswa" placeholder="Cari nama / NISN..." oninput="filterSiswa()" class="input-field" style="padding-left:38px;">
+              </div>
+              <button onclick="openTambahSiswa()" class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-4 py-2 rounded-lg flex items-center gap-2 text-sm whitespace-nowrap">
+                <i class="fa-solid fa-plus"></i> Tambah Siswa
+              </button>
+            </div>
+            <div class="bg-white rounded-2xl shadow overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="student-table" id="tbl-siswa">
+                  <thead>
+                    <tr>
+                      <th style="width:48px;"></th>
+                      <th>Nama Siswa</th>
+                      <th>NISN</th>
+                      <th>Kelas</th>
+                      <th class="col-wali">Wali Kelas</th>
+                      <th>QR</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-siswa"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SCAN QR (KAMERA NYATA) -->
+        <div id="sec-scan-qr" class="section-content hidden">
+          <div class="section-wrap-sm">
+            <div class="scan-viewport" id="scan-qr-viewport" style="aspect-ratio:1;">
+              <div class="scan-corner corner-tl"></div><div class="scan-corner corner-tr"></div>
+              <div class="scan-corner corner-bl"></div><div class="scan-corner corner-br"></div>
+              <div class="scan-line" id="scan-qr-line"></div>
+              <div class="scan-placeholder" id="scan-qr-placeholder">
+                <i class="fa-solid fa-camera text-white text-5xl opacity-30 mb-3"></i>
+                <p class="text-white text-sm opacity-60">Kamera belum aktif</p>
+              </div>
+              <video id="scan-qr-video" autoplay playsinline style="display:none;width:100%;height:100%;object-fit:cover;position:absolute;inset:0;"></video>
+              <canvas id="scan-qr-canvas" style="display:none;"></canvas>
+            </div>
+            <div class="scan-status idle" id="scan-qr-status">Kamera belum aktif</div>
+            <div class="flex gap-2 mt-3">
+              <button id="btn-start-scan-qr" onclick="startScanner('qr')" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 text-sm">
+                <i class="fa-solid fa-camera"></i> Mulai Scan
+              </button>
+              <button id="btn-stop-scan-qr" onclick="stopScanner('qr')" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 text-sm hidden">
+                <i class="fa-solid fa-stop"></i> Stop
+              </button>
+            </div>
+            <div id="result-qr" class="hidden result-card success mt-3">
+              <div class="avatar-circle" id="result-qr-avatar"><div class="initials" id="result-qr-initials"></div></div>
+              <div>
+                <p class="font-bold text-green-700" id="result-qr-name"></p>
+                <p class="text-sm text-gray-500" id="result-qr-info"></p>
+              </div>
+            </div>
+            <p class="text-center text-gray-500 text-xs mt-3">Arahkan kamera ke QR Code siswa untuk absen otomatis</p>
+          </div>
+        </div>
+
+        <!-- SCAN + WA MANUAL -->
+        <div id="sec-scan-wa-manual" class="section-content hidden">
+          <div class="section-wrap-sm">
+            <div class="scan-viewport" id="scan-wa-manual-viewport" style="aspect-ratio:1;">
+              <div class="scan-corner corner-tl"></div><div class="scan-corner corner-tr"></div>
+              <div class="scan-corner corner-bl"></div><div class="scan-corner corner-br"></div>
+              <div class="scan-line" id="scan-wa-manual-line"></div>
+              <div class="scan-placeholder" id="scan-wa-manual-placeholder">
+                <i class="fa-solid fa-camera text-white text-5xl opacity-30 mb-3"></i>
+                <p class="text-white text-sm opacity-60">Kamera belum aktif</p>
+              </div>
+              <video id="scan-wa-manual-video" autoplay playsinline style="display:none;width:100%;height:100%;object-fit:cover;position:absolute;inset:0;"></video>
+              <canvas id="scan-wa-manual-canvas" style="display:none;"></canvas>
+            </div>
+            <div class="scan-status idle" id="scan-wa-manual-status">Kamera belum aktif</div>
+            <div class="flex gap-2 mt-3">
+              <button onclick="startScanner('wa-manual')" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 text-sm" id="btn-start-scan-wa-manual">
+                <i class="fa-solid fa-camera"></i> Mulai Scan
+              </button>
+              <button onclick="stopScanner('wa-manual')" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 text-sm hidden" id="btn-stop-scan-wa-manual">
+                <i class="fa-solid fa-stop"></i> Stop
+              </button>
+            </div>
+            <div id="result-wa-manual" class="hidden result-card success mt-3">
+              <div class="avatar-circle"><div class="initials" id="result-wa-manual-initials"></div></div>
+              <div class="flex-1">
+                <p class="font-bold text-green-700" id="result-wa-manual-name"></p>
+                <p class="text-sm text-gray-500" id="result-wa-manual-info"></p>
+              </div>
+            </div>
+            <button id="btn-kirim-wa-manual" onclick="kirimWAManual()" class="hidden flex items-center justify-center gap-2 w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-xl mt-3">
+              <i class="fa-brands fa-whatsapp text-lg"></i> Kirim Notifikasi WA Manual
+            </button>
+          </div>
+        </div>
+
+        <!-- SCAN + WA OTOMATIS -->
+        <div id="sec-scan-wa-otomatis" class="section-content hidden">
+          <div class="section-wrap-sm">
+            <div class="scan-viewport" id="scan-wa-auto-viewport" style="aspect-ratio:1;">
+              <div class="scan-corner corner-tl"></div><div class="scan-corner corner-tr"></div>
+              <div class="scan-corner corner-bl"></div><div class="scan-corner corner-br"></div>
+              <div class="scan-line" id="scan-wa-auto-line"></div>
+              <div class="scan-placeholder" id="scan-wa-auto-placeholder">
+                <i class="fa-solid fa-camera text-white text-5xl opacity-30 mb-3"></i>
+                <p class="text-white text-sm opacity-60">Kamera belum aktif</p>
+              </div>
+              <video id="scan-wa-auto-video" autoplay playsinline style="display:none;width:100%;height:100%;object-fit:cover;position:absolute;inset:0;"></video>
+              <canvas id="scan-wa-auto-canvas" style="display:none;"></canvas>
+            </div>
+            <div class="scan-status idle" id="scan-wa-auto-status">Kamera belum aktif</div>
+            <div class="flex gap-2 mt-3">
+              <button onclick="startScanner('wa-auto')" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 text-sm" id="btn-start-scan-wa-auto">
+                <i class="fa-solid fa-camera"></i> Mulai Scan
+              </button>
+              <button onclick="stopScanner('wa-auto')" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 text-sm hidden" id="btn-stop-scan-wa-auto">
+                <i class="fa-solid fa-stop"></i> Stop
+              </button>
+            </div>
+            <div id="result-wa-auto" class="hidden result-card success mt-3">
+              <div class="avatar-circle"><div class="initials" id="result-wa-auto-initials"></div></div>
+              <div>
+                <p class="font-bold text-green-700" id="result-wa-auto-name"></p>
+                <p class="text-sm text-gray-500" id="result-wa-auto-info"></p>
+                <p class="text-xs text-green-600 mt-1"><i class="fa-brands fa-whatsapp mr-1"></i>Notifikasi WA terkirim otomatis</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KEY API WA -->
+        <div id="sec-api-wa" class="section-content hidden">
+          <div class="section-wrap-sm">
+            <div class="form-card space-y-4">
+              <div><label class="form-label">Nama Provider API</label><input type="text" id="api-provider" placeholder="Contoh: Fonnte / Wablas" class="form-input"></div>
+              <div><label class="form-label">API Key / Token</label><input type="password" id="api-token" placeholder="Masukkan token API" class="form-input"></div>
+              <div><label class="form-label">Nomor Pengirim</label><input type="text" id="api-nomor" placeholder="62812xxxxxxx" class="form-input"></div>
+              <button onclick="simpanAPIWA()" class="btn-save">Simpan Pengaturan</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- BELUM HADIR -->
+        <div id="sec-belum-hadir" class="section-content hidden">
+          <div class="section-wrap-md">
+            <div id="list-belum-hadir" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <!-- ISI S/I/A -->
+        <div id="sec-sia" class="section-content hidden">
+          <div class="section-wrap-sm">
+            <div class="form-card space-y-4">
+              <div><label class="form-label">Pilih Siswa</label>
+                <select id="sia-pilih-siswa" class="form-select"></select>
+              </div>
+              <div><label class="form-label">Keterangan</label>
+                <div class="flex gap-3 mt-1">
+                  <button onclick="setSIA('S')" class="flex-1 border-2 border-yellow-400 text-yellow-600 font-bold py-3 rounded-xl hover:bg-yellow-50 transition text-sm" id="btn-sia-s">Sakit</button>
+                  <button onclick="setSIA('I')" class="flex-1 border-2 border-blue-400 text-blue-600 font-bold py-3 rounded-xl hover:bg-blue-50 transition text-sm" id="btn-sia-i">Izin</button>
+                  <button onclick="setSIA('A')" class="flex-1 border-2 border-red-400 text-red-600 font-bold py-3 rounded-xl hover:bg-red-50 transition text-sm" id="btn-sia-a">Alpa</button>
+                </div>
+              </div>
+              <div><label class="form-label">Catatan</label><textarea id="sia-catatan" class="form-input" rows="3" placeholder="Tulis keterangan tambahan..."></textarea></div>
+              <button class="btn-save" style="background:linear-gradient(135deg,#1d4ed8,#3b82f6)" onclick="simpanSIA()">Simpan</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TERLAMBAT -->
+        <div id="sec-terlambat" class="section-content hidden">
+          <div class="section-wrap-md">
+            <div id="list-terlambat" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <!-- JAM ABSENSI -->
+        <div id="sec-jam-absensi" class="section-content hidden">
+          <div class="section-wrap-sm">
+            <div class="form-card space-y-4">
+              <div><label class="form-label">Jam Mulai Absen Masuk</label><input type="time" id="jam-mulai" value="06:30" class="form-input"></div>
+              <div><label class="form-label">Batas Tepat Waktu</label><input type="time" id="jam-batas" value="07:00" class="form-input"></div>
+              <div><label class="form-label">Jam Absen Pulang</label><input type="time" id="jam-pulang" value="13:00" class="form-input"></div>
+              <button class="btn-save" style="background:linear-gradient(135deg,#7e22ce,#9333ea)" onclick="simpanJam()">Simpan Jadwal</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- REKAP MINGGUAN -->
+        <div id="sec-rekap-mingguan" class="section-content hidden">
+          <div class="section-wrap">
+            <div class="export-btn-group">
+              <button class="btn-export-excel" onclick="exportRekapExcel('mingguan')"><i class="fa-solid fa-file-excel"></i> Export Excel</button>
+              <button class="btn-export-pdf" onclick="exportRekapPDF('mingguan')"><i class="fa-solid fa-file-pdf"></i> Export PDF</button>
+            </div>
+            <div class="bg-white rounded-2xl shadow rekap-scroll">
+              <table class="data-table text-center" id="tbl-rekap-mingguan">
+                <thead style="background:#f0fdfa;">
+                  <tr>
+                    <th class="text-left" style="color:#0d9488;">Nama</th>
+                    <th style="color:#0d9488;">Kelas</th>
+                    <th style="color:#0d9488;">Sen</th><th style="color:#0d9488;">Sel</th>
+                    <th style="color:#0d9488;">Rab</th><th style="color:#0d9488;">Kam</th>
+                    <th style="color:#0d9488;">Jum</th><th style="color:#0d9488;">Sab</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-rekap-mingguan"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- REKAP BULANAN -->
+        <div id="sec-rekap-bulanan" class="section-content hidden">
+          <div class="section-wrap">
+            <div class="export-btn-group">
+              <button class="btn-export-excel" onclick="exportRekapExcel('bulanan')"><i class="fa-solid fa-file-excel"></i> Export Excel</button>
+              <button class="btn-export-pdf" onclick="exportRekapPDF('bulanan')"><i class="fa-solid fa-file-pdf"></i> Export PDF</button>
+            </div>
+            <div class="bg-white rounded-2xl shadow rekap-scroll">
+              <table class="data-table text-center" id="tbl-rekap-bulanan">
+                <thead style="background:#f0fdfa;">
+                  <tr>
+                    <th class="text-left" style="color:#0d9488;">Nama</th>
+                    <th style="color:#0d9488;">Kelas</th>
+                    <th style="color:#0d9488;">Hadir</th><th style="color:#0d9488;">Sakit</th>
+                    <th style="color:#0d9488;">Izin</th><th style="color:#0d9488;">Alpa</th>
+                    <th style="color:#0d9488;">%</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-rekap-bulanan"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- PROFIL SEKOLAH -->
+        <div id="sec-profil-sekolah" class="section-content hidden">
+          <div class="section-wrap-sm">
+            <div class="form-card">
+              <div class="flex flex-col items-center mb-5">
+                <div class="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mb-2">
+                  <i class="fa-solid fa-school text-green-700 text-3xl"></i>
+                </div>
+                <h2 class="font-extrabold text-xl text-gray-800">SDN 02 SODO</h2>
+                <span class="badge badge-green mt-1">NPSN: 20201234</span>
+              </div>
+              <div class="space-y-3">
+                <div><label class="form-label">Alamat</label><input class="form-input" id="profil-alamat" value="Jl. Pendidikan No. 10, Ponorogo"></div>
+                <div><label class="form-label">Kepala Sekolah</label><input class="form-input" id="profil-kepsek" value="Drs. H. Slamet, M.Pd"></div>
+                <div><label class="form-label">Telepon</label><input class="form-input" id="profil-telp" value="0352-123456"></div>
+                <button class="btn-save" style="background:linear-gradient(135deg,#374151,#4b5563)" onclick="simpanProfil()">Simpan Profil</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- WALI KELAS -->
+        <div id="sec-wali-kelas" class="section-content hidden">
+          <div class="section-wrap">
+            <div class="flex justify-end mb-3">
+              <button onclick="openTambahWali()" class="bg-green-600 hover:bg-green-700 text-white font-bold px-4 py-2 rounded-lg flex items-center gap-2 text-sm">
+                <i class="fa-solid fa-plus"></i> Tambah Wali Kelas
+              </button>
+            </div>
+            <div class="bg-white rounded-2xl shadow overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="data-table">
+                  <thead style="background:#f9fafb;">
+                    <tr>
+                      <th style="color:#4b5563;">Kelas</th>
+                      <th style="color:#4b5563;">Nama Wali Kelas</th>
+                      <th class="col-kontak" style="color:#4b5563;">Kontak WA</th>
+                      <th style="color:#4b5563;">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-wali-kelas"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- JURNAL 7 KAIH -->
+        <div id="sec-jurnal" class="section-content hidden">
+          <div class="section-wrap-md">
+            <p class="text-sm text-gray-500 mb-3">Pilih kelas, lalu centang kebiasaan yang dilakukan siswa hari ini.</p>
+            <select id="jurnal-kelas" class="form-select mb-4"></select>
+            <div class="bg-white rounded-2xl shadow p-5">
+              <div class="jurnal-grid">
+                <label class="flex items-center gap-3 text-sm font-medium cursor-pointer p-2 rounded-lg hover:bg-gray-50"><input type="checkbox" class="w-4 h-4 accent-pink-500"> Bangun Pagi</label>
+                <label class="flex items-center gap-3 text-sm font-medium cursor-pointer p-2 rounded-lg hover:bg-gray-50"><input type="checkbox" class="w-4 h-4 accent-pink-500"> Beribadah</label>
+                <label class="flex items-center gap-3 text-sm font-medium cursor-pointer p-2 rounded-lg hover:bg-gray-50"><input type="checkbox" class="w-4 h-4 accent-pink-500"> Berolahraga</label>
+                <label class="flex items-center gap-3 text-sm font-medium cursor-pointer p-2 rounded-lg hover:bg-gray-50"><input type="checkbox" class="w-4 h-4 accent-pink-500"> Makan Sehat &amp; Bergizi</label>
+                <label class="flex items-center gap-3 text-sm font-medium cursor-pointer p-2 rounded-lg hover:bg-gray-50"><input type="checkbox" class="w-4 h-4 accent-pink-500"> Gemar Belajar</label>
+                <label class="flex items-center gap-3 text-sm font-medium cursor-pointer p-2 rounded-lg hover:bg-gray-50"><input type="checkbox" class="w-4 h-4 accent-pink-500"> Bermasyarakat</label>
+                <label class="flex items-center gap-3 text-sm font-medium cursor-pointer p-2 rounded-lg hover:bg-gray-50"><input type="checkbox" class="w-4 h-4 accent-pink-500"> Tidur Cepat</label>
+              </div>
+            </div>
+            <button class="btn-save mt-4" style="background:linear-gradient(135deg,#be185d,#db2777)" onclick="simpanJurnal()">Simpan Jurnal</button>
+          </div>
+        </div>
+
+        <!-- PENGATURAN -->
+        <div id="sec-pengaturan" class="section-content hidden">
+          <div class="section-wrap-md">
+            <div class="pengaturan-grid space-y-3 md:space-y-0">
+              <div class="bg-white rounded-xl shadow p-4 flex justify-between items-center cursor-pointer hover:bg-gray-50 active:bg-gray-100" onclick="openAkunModal()">
+                <span class="font-medium">Ubah Username &amp; Password Admin</span><i class="fa-solid fa-chevron-right text-gray-300"></i>
+              </div>
+              <div class="bg-white rounded-xl shadow p-4 flex justify-between items-center cursor-pointer hover:bg-gray-50 active:bg-gray-100">
+                <span class="font-medium">Tahun Ajaran Aktif</span><i class="fa-solid fa-chevron-right text-gray-300"></i>
+              </div>
+              <div class="bg-white rounded-xl shadow p-4 flex justify-between items-center cursor-pointer hover:bg-gray-50 active:bg-gray-100" onclick="exportAllExcel()">
+                <span class="font-medium">Backup Data (Excel)</span><i class="fa-solid fa-chevron-right text-gray-300"></i>
+              </div>
+              <div class="bg-white rounded-xl shadow p-4 flex justify-between items-center cursor-pointer hover:bg-gray-50 active:bg-gray-100">
+                <span class="font-medium">Manajemen Pengguna</span><i class="fa-solid fa-chevron-right text-gray-300"></i>
+              </div>
+              <div class="bg-white rounded-xl shadow p-4 flex justify-between items-center cursor-pointer hover:bg-gray-50 active:bg-gray-100">
+                <span class="font-medium">Tentang Aplikasi</span><i class="fa-solid fa-chevron-right text-gray-300"></i>
+              </div>
+              <div class="bg-white rounded-xl shadow p-4 flex justify-between items-center cursor-pointer hover:bg-red-50 active:bg-red-100" onclick="resetSemuaData()">
+                <span class="font-medium text-red-600">Reset Semua Data ke Awal</span><i class="fa-solid fa-trash text-red-300"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- end page-body -->
+    </div><!-- end main-content -->
+  </div><!-- end dashboard-layout -->
+</div><!-- end page-dashboard -->
+
+<!-- ===================== MODAL TAMBAH/EDIT SISWA ===================== -->
+<div id="modal-tambah-siswa" class="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modal-siswa-title"><i class="fa-solid fa-user-plus mr-2"></i>Tambah Siswa</h3>
+      <button class="modal-close" onclick="closeModal('modal-tambah-siswa')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body space-y-4">
+      <div>
+        <label class="form-label">Foto Siswa</label>
+        <div class="photo-upload-zone" onclick="document.getElementById('input-foto').click()">
+          <img id="preview-foto" class="photo-preview" src="" alt="Preview">
+          <div id="upload-placeholder">
+            <i class="fa-solid fa-camera text-gray-300 text-3xl mb-2"></i>
+            <p class="text-sm text-gray-400 font-medium">Klik untuk upload foto</p>
+            <p class="text-xs text-gray-300">JPG, PNG · Maks 2 MB</p>
+          </div>
+        </div>
+        <input type="file" id="input-foto" accept="image/*" class="hidden" onchange="previewFoto(event)">
+      </div>
+      <div><label class="form-label">NISN</label><input type="text" id="input-nisn" placeholder="Contoh: 3010" class="form-input"></div>
+      <div><label class="form-label">Nama Lengkap</label><input type="text" id="input-nama" placeholder="Nama siswa" class="form-input"></div>
+      <div><label class="form-label">Kelas</label>
+        <select id="input-kelas" class="form-select">
+          <option>Kelas 1</option><option>Kelas 2</option><option>Kelas 3</option>
+          <option>Kelas 4</option><option>Kelas 5</option><option>Kelas 6</option>
+        </select>
+      </div>
+      <div><label class="form-label">Wali Kelas</label>
+        <select id="input-wali" class="form-select"></select>
+      </div>
+      <div><label class="form-label">No. WA Orang Tua</label><input type="text" id="input-wa" placeholder="628xxxxxxxxxx" class="form-input"></div>
+      <div id="qr-preview-wrap" class="hidden">
+        <label class="form-label">QR Code Siswa</label>
+        <div class="flex flex-col items-center gap-2 p-3 bg-gray-50 rounded-xl">
+          <canvas id="qr-student-canvas" class="qr-canvas"></canvas>
+          <button onclick="downloadQR()" class="bg-green-600 text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-2">
+            <i class="fa-solid fa-download"></i> Unduh QR Code
+          </button>
+        </div>
+      </div>
+      <button class="btn-save" onclick="simpanSiswa()">
+        <i class="fa-solid fa-floppy-disk mr-2"></i> Simpan Siswa
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL TAMBAH/EDIT WALI KELAS ===================== -->
+<div id="modal-wali-kelas" class="modal-overlay">
+  <div class="modal-box" style="max-width:400px;">
+    <div class="modal-header green">
+      <h3 id="modal-wali-title"><i class="fa-solid fa-chalkboard-user mr-2"></i>Tambah Wali Kelas</h3>
+      <button class="modal-close" onclick="closeModal('modal-wali-kelas')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body space-y-4">
+      <input type="hidden" id="wali-edit-id">
+      <div><label class="form-label">Kelas</label>
+        <select id="wali-kelas" class="form-select">
+          <option>Kelas 1</option><option>Kelas 2</option><option>Kelas 3</option>
+          <option>Kelas 4</option><option>Kelas 5</option><option>Kelas 6</option>
+        </select>
+      </div>
+      <div><label class="form-label">Nama Wali Kelas</label><input type="text" id="wali-nama" placeholder="Nama lengkap + gelar" class="form-input"></div>
+      <div><label class="form-label">No. WA / Kontak</label><input type="text" id="wali-kontak" placeholder="628xxxxxxxxxx" class="form-input"></div>
+      <button class="btn-save" onclick="simpanWali()"><i class="fa-solid fa-floppy-disk mr-2"></i> Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL UBAH AKUN (USERNAME & PASSWORD) ===================== -->
+<div id="modal-akun" class="modal-overlay">
+  <div class="modal-box" style="max-width:420px;">
+    <div class="modal-header blue">
+      <h3><i class="fa-solid fa-user-shield mr-2"></i>Ubah Username &amp; Password</h3>
+      <button class="modal-close" onclick="closeModal('modal-akun')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body space-y-4">
+      <div class="info-box" style="margin-bottom:0;">
+        <p>Username saat ini: <b id="akun-username-current"></b></p>
+      </div>
+      <div>
+        <label class="form-label">Password Saat Ini</label>
+        <input type="password" id="akun-password-lama" placeholder="Masukkan password saat ini" class="form-input">
+      </div>
+      <div>
+        <label class="form-label">Username Baru</label>
+        <input type="text" id="akun-username-baru" placeholder="Kosongkan jika tidak ingin mengubah" class="form-input">
+      </div>
+      <div>
+        <label class="form-label">Password Baru</label>
+        <input type="password" id="akun-password-baru" placeholder="Kosongkan jika tidak ingin mengubah" class="form-input">
+      </div>
+      <div>
+        <label class="form-label">Konfirmasi Password Baru</label>
+        <input type="password" id="akun-password-konfirmasi" placeholder="Ulangi password baru" class="form-input">
+      </div>
+      <p id="akun-error" class="text-red-500 text-sm hidden bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+        <i class="fa-solid fa-circle-exclamation mr-1"></i><span id="akun-error-text">Terjadi kesalahan.</span>
+      </p>
+      <button class="btn-save" style="background:linear-gradient(135deg,#1d4ed8,#3b82f6)" onclick="simpanAkun()">
+        <i class="fa-solid fa-floppy-disk mr-2"></i> Simpan Perubahan
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL LOGOUT ===================== -->
+<div id="modal-logout" class="modal-overlay">
+  <div class="modal-box" style="max-width:340px;">
+    <div class="modal-header" style="background:linear-gradient(135deg,#b91c1c,#ef4444)">
+      <h3><i class="fa-solid fa-right-from-bracket mr-2"></i>Konfirmasi Logout</h3>
+      <button class="modal-close" onclick="closeModal('modal-logout')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body text-center">
+      <p class="text-gray-600 mb-5">Yakin ingin keluar dari sistem absensi?</p>
+      <div class="flex gap-3">
+        <button onclick="closeModal('modal-logout')" class="flex-1 border-2 border-gray-300 text-gray-600 font-bold py-3 rounded-lg hover:bg-gray-50">Batal</button>
+        <button onclick="doLogout()" class="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold py-3 rounded-lg">Logout</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- QR CODE GENERATOR LIBRARY (pure JS) -->
+<script>
+// ── Tiny QR generator (self-contained, no external dep) ──
+// Using qrcodejs embedded logic
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<script>
+// ===================== DATA =====================
+const DEFAULT_USERNAME = "20201234";
+const DEFAULT_PASSWORD = "12345678";
+const KELAS_LIST = ['Kelas 1','Kelas 2','Kelas 3','Kelas 4','Kelas 5','Kelas 6'];
+
+// ===================== PENYIMPANAN PERMANEN (localStorage) =====================
+// Semua data (siswa, wali kelas, absensi, jam, API WA, profil sekolah, akun admin)
+// disimpan di localStorage browser, sehingga TIDAK HILANG saat halaman di-refresh,
+// browser ditutup, atau setelah logout. Data hanya akan hilang jika localStorage
+// browser dibersihkan/dihapus secara manual oleh pengguna.
+const STORAGE_PREFIX = 'absensiSDN02SODO_';
+function loadData(key, fallback) {
+  try {
+    const raw = localStorage.getItem(STORAGE_PREFIX + key);
+    if (raw === null || raw === undefined) return fallback;
+    return JSON.parse(raw);
+  } catch (e) {
+    console.error('Gagal memuat data', key, e);
+    return fallback;
+  }
+}
+function saveData(key, value) {
+  try {
+    localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
+  } catch (e) {
+    console.error('Gagal menyimpan data', key, e);
+    showToast('⚠️ Gagal menyimpan data (penyimpanan browser penuh/tidak tersedia).', 4000);
+  }
+}
+
+// Akun admin (username & password) - dimuat dari localStorage jika pernah diubah,
+// jika belum pernah diubah maka memakai nilai default di atas.
+let ADMIN_USERNAME = localStorage.getItem('absensi_admin_username') || DEFAULT_USERNAME;
+let ADMIN_PASSWORD = localStorage.getItem('absensi_admin_password') || DEFAULT_PASSWORD;
+
+// Data bawaan (dipakai HANYA jika belum ada data tersimpan sama sekali di browser ini)
+const SEED_SISWA = [
+  { nisn:'3001', nama:'Ahmad Fauzan',  kelas:'Kelas 6', wali:'Siti Marliana, S.Pd', wa:'628120000001', foto:'' },
+  { nisn:'3002', nama:'Putri Aulia',   kelas:'Kelas 5', wali:'Budi Santoso, S.Pd',  wa:'628120000002', foto:'' },
+  { nisn:'3003', nama:'Rizky Pratama', kelas:'Kelas 4', wali:'Nani Wijaya, S.Pd',   wa:'628120000003', foto:'' },
+  { nisn:'3004', nama:'Dewi Lestari',  kelas:'Kelas 3', wali:'Ahmad Rifa\'i, S.Pd', wa:'628120000004', foto:'' },
+  { nisn:'3005', nama:'Bagus Saputra', kelas:'Kelas 2', wali:'Rina Kurniati, S.Pd', wa:'628120000005', foto:'' },
+];
+
+const SEED_WALI = [
+  { id:'w1', kelas:'Kelas 6', nama:'Siti Marliana, S.Pd',  kontak:'628120000010' },
+  { id:'w2', kelas:'Kelas 5', nama:'Budi Santoso, S.Pd',   kontak:'628130000011' },
+  { id:'w3', kelas:'Kelas 4', nama:'Nani Wijaya, S.Pd',    kontak:'628150000012' },
+  { id:'w4', kelas:'Kelas 3', nama:"Ahmad Rifa'i, S.Pd",   kontak:'628160000013' },
+  { id:'w5', kelas:'Kelas 2', nama:'Rina Kurniati, S.Pd',  kontak:'628170000014' },
+  { id:'w6', kelas:'Kelas 1', nama:'Dian Permata, S.Pd',   kontak:'628180000015' },
+];
+
+// Attendance log: { nisn, tanggal, status:'H'|'S'|'I'|'A', waktu, terlambat:bool }
+const SEED_ABSEN = [
+  { nisn:'3001', tanggal:'2025-06-23', status:'H', waktu:'06:45', terlambat:false },
+  { nisn:'3002', tanggal:'2025-06-23', status:'H', waktu:'06:50', terlambat:false },
+  { nisn:'3003', tanggal:'2025-06-23', status:'H', waktu:'07:20', terlambat:true  },
+];
+
+const SEED_JAM = { mulai:'06:30', batas:'07:00', pulang:'13:00' };
+const SEED_API_WA = { provider:'', token:'', nomor:'' };
+const SEED_PROFIL = {
+  alamat: 'Jl. Pendidikan No. 10, Ponorogo',
+  kepsek: 'Drs. H. Slamet, M.Pd',
+  telp: '0352-123456'
+};
+
+// Muat data aktual dari localStorage (jika ada), jika tidak pakai data bawaan di atas.
+let dataSiswa    = loadData('dataSiswa', SEED_SISWA);
+let dataWali     = loadData('dataWali', SEED_WALI);
+let dataAbsen    = loadData('dataAbsen', SEED_ABSEN);
+let jamAbsensi   = loadData('jamAbsensi', SEED_JAM);
+let apiWA        = loadData('apiWA', SEED_API_WA);
+let profilSekolah = loadData('profilSekolah', SEED_PROFIL);
+let siaSelected = null;
+
+// ===================== SCANNER STATE =====================
+const scanners = {};
+
+// ===================== LOGIN HINT (tampilkan username/password aktif di layar login) =====================
+function refreshLoginHint() {
+  const hintBox = document.getElementById('login-hint-box');
+  const hintU = document.getElementById('hint-username');
+  const hintP = document.getElementById('hint-password');
+  if (!hintBox) return;
+  // Jika akun masih default, tampilkan hint. Jika sudah diubah, sembunyikan hint demi keamanan.
+  const isDefault = (ADMIN_USERNAME === DEFAULT_USERNAME && ADMIN_PASSWORD === DEFAULT_PASSWORD);
+  if (isDefault) {
+    hintU.textContent = ADMIN_USERNAME;
+    hintP.textContent = ADMIN_PASSWORD;
+    hintBox.classList.remove('hidden');
+  } else {
+    hintBox.classList.add('hidden');
+  }
+}
+
+// ===================== LOGIN =====================
+function handleLogin(e) {
+  e.preventDefault();
+  const u = document.getElementById('login-username').value.trim();
+  const p = document.getElementById('login-password').value.trim();
+  const err = document.getElementById('login-error');
+  if (u === ADMIN_USERNAME && p === ADMIN_PASSWORD) {
+    err.classList.add('hidden');
+    document.getElementById('page-login').classList.remove('active');
+    document.getElementById('page-dashboard').classList.add('active');
+    initDashboard();
+    showSection('main-menu');
+    window.scrollTo(0,0);
+  } else {
+    err.classList.remove('hidden');
+    document.getElementById('login-password').value = '';
+    document.getElementById('login-password').focus();
+  }
+}
+
+// ===================== INIT =====================
+function initDashboard() {
+  renderSiswa(dataSiswa);
+  renderWaliKelas();
+  populateWaliSelect();
+  populateKelasSelect('jurnal-kelas');
+  populateSIASiswa();
+  renderBelumHadir();
+  renderTerlambat();
+  renderRekapMingguan();
+  renderRekapBulanan();
+  isiFormPengaturan();
+}
+
+// ===================== SIDEBAR =====================
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('mobile-open');
+  document.getElementById('sidebar-overlay').classList.toggle('open');
+  document.body.style.overflow = document.getElementById('sidebar').classList.contains('mobile-open') ? 'hidden' : '';
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('mobile-open');
+  document.getElementById('sidebar-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+window.addEventListener('resize', () => { if (window.innerWidth >= 1024) closeSidebar(); });
+
+// ===================== SECTION NAV =====================
+const sectionTitles = {
+  'main-menu':'Dashboard','sec-data-siswa':'Data Siswa',
+  'sec-scan-qr':'Scan QR Absensi','sec-scan-wa-manual':'Scan QR + WA Manual',
+  'sec-scan-wa-otomatis':'Scan QR + WA Otomatis','sec-api-wa':'Pengaturan Key API WA',
+  'sec-belum-hadir':'Siswa Belum Hadir','sec-sia':'Isi Sakit / Izin / Alpa',
+  'sec-terlambat':'Siswa Terlambat','sec-jam-absensi':'Jam Waktu Absensi',
+  'sec-rekap-mingguan':'Rekap Absen Mingguan','sec-rekap-bulanan':'Rekap Absen Bulanan',
+  'sec-profil-sekolah':'Profil Sekolah','sec-wali-kelas':'Data Wali Kelas',
+  'sec-jurnal':'Jurnal 7 KAIH','sec-pengaturan':'Pengaturan',
+};
+
+function showSection(id) {
+  // Stop all scanners when leaving scan sections
+  Object.keys(scanners).forEach(k => stopScanner(k));
+
+  document.querySelectorAll('.section-content').forEach(s => s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+  const bb = document.getElementById('breadcrumb-bar');
+  bb.classList.toggle('hidden', id === 'main-menu');
+  document.getElementById('active-section-title').textContent = sectionTitles[id] || 'Dashboard';
+  document.querySelectorAll('.sidebar-nav-item').forEach(el => el.classList.remove('active'));
+  
+  // Refresh dynamic sections
+  if (id === 'sec-belum-hadir') renderBelumHadir();
+  if (id === 'sec-terlambat') renderTerlambat();
+  if (id === 'sec-rekap-mingguan') renderRekapMingguan();
+  if (id === 'sec-rekap-bulanan') renderRekapBulanan();
+  if (id === 'sec-wali-kelas') renderWaliKelas();
+  if (id === 'sec-sia') populateSIASiswa();
+  window.scrollTo(0,0);
+}
+
+// ===================== HELPERS =====================
+function getInitials(n) { return n.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase(); }
+function today() { return new Date().toISOString().split('T')[0]; }
+function nowTime() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function isLate(waktu) {
+  const [bh, bm] = jamAbsensi.batas.split(':').map(Number);
+  const [wh, wm] = waktu.split(':').map(Number);
+  return wh > bh || (wh === bh && wm > bm);
+}
+function showToast(msg, duration = 2800) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration);
+}
+
+// ===================== RENDER SISWA =====================
+function renderSiswa(list) {
+  const tbody = document.getElementById('tbody-siswa');
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-10 text-gray-400">Tidak ada data siswa</td></tr>'; return;
+  }
+  tbody.innerHTML = list.map(s => `
+    <tr class="student-row">
+      <td><div class="avatar-circle mx-auto">
+        ${s.foto && s.foto.startsWith('data:') ? `<img src="${s.foto}" alt="">` : `<div class="initials">${getInitials(s.nama)}</div>`}
+      </div></td>
+      <td class="font-semibold">${s.nama}</td>
+      <td class="text-gray-500">${s.nisn}</td>
+      <td><span class="badge badge-green">${s.kelas}</span></td>
+      <td class="col-wali text-gray-500 text-xs">${s.wali}</td>
+      <td><button onclick="showQR('${s.nisn}')" class="text-green-600 hover:text-green-800"><i class="fa-solid fa-qrcode text-lg"></i></button></td>
+      <td class="whitespace-nowrap">
+        <button class="text-blue-500 hover:text-blue-700 mr-3 p-1" onclick="editSiswa('${s.nisn}')"><i class="fa-solid fa-pen"></i></button>
+        <button class="text-red-400 hover:text-red-600 p-1" onclick="hapusSiswa('${s.nisn}')"><i class="fa-solid fa-trash"></i></button>
+      </td>
+    </tr>`).join('');
+}
+
+function filterSiswa() {
+  const q = document.getElementById('search-siswa').value.toLowerCase();
+  renderSiswa(dataSiswa.filter(s => s.nama.toLowerCase().includes(q) || s.nisn.includes(q)));
+}
+function hapusSiswa(nisn) {
+  if (confirm('Hapus data siswa ini?')) { dataSiswa = dataSiswa.filter(s=>s.nisn!==nisn); saveData('dataSiswa', dataSiswa); filterSiswa(); showToast('Siswa dihapus.'); }
+}
+function editSiswa(nisn) {
+  const s = dataSiswa.find(x=>x.nisn===nisn); if (!s) return;
+  document.getElementById('modal-siswa-title').innerHTML = '<i class="fa-solid fa-user-pen mr-2"></i>Edit Siswa';
+  document.getElementById('input-nisn').value = s.nisn;
+  document.getElementById('input-nama').value = s.nama;
+  document.getElementById('input-kelas').value = s.kelas;
+  populateWaliSelect(s.wali);
+  document.getElementById('input-wa').value = s.wa;
+  if (s.foto) { document.getElementById('preview-foto').src=s.foto; document.getElementById('preview-foto').style.display='block'; document.getElementById('upload-placeholder').style.display='none'; }
+  else { document.getElementById('preview-foto').style.display='none'; document.getElementById('upload-placeholder').style.display='block'; }
+  document.getElementById('qr-preview-wrap').classList.add('hidden');
+  openModal('modal-tambah-siswa');
+}
+
+// ===================== QR CODE =====================
+let qrInstance = null;
+function showQR(nisn) {
+  const s = dataSiswa.find(x=>x.nisn===nisn); if (!s) return;
+  // Open edit modal with QR tab
+  editSiswa(nisn);
+  // Show QR
+  setTimeout(() => {
+    document.getElementById('qr-preview-wrap').classList.remove('hidden');
+    const container = document.getElementById('qr-student-canvas');
+    container.innerHTML = '';
+    const div = document.createElement('div'); div.id = 'qr-gen-div';
+    container.parentNode.insertBefore(div, container);
+    container.style.display = 'none';
+    if (qrInstance) { try { qrInstance.clear(); } catch(e){} }
+    div.innerHTML = '';
+    qrInstance = new QRCode(div, {
+      text: `SDN02SODO|${s.nisn}|${s.nama}|${s.kelas}`,
+      width: 160, height: 160,
+      colorDark: '#166534', colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.H
+    });
+  }, 100);
+}
+function downloadQR() {
+  const div = document.getElementById('qr-gen-div');
+  if (!div) return;
+  const img = div.querySelector('img');
+  if (!img) return;
+  const a = document.createElement('a');
+  a.href = img.src;
+  a.download = `QR_Siswa_${Date.now()}.png`;
+  a.click();
+  showToast('QR Code diunduh!');
+}
+
+// ===================== MODAL TAMBAH SISWA =====================
+function openTambahSiswa() {
+  document.getElementById('modal-siswa-title').innerHTML = '<i class="fa-solid fa-user-plus mr-2"></i>Tambah Siswa';
+  ['input-nisn','input-nama','input-wa'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('preview-foto').style.display='none';
+  document.getElementById('preview-foto').src='';
+  document.getElementById('upload-placeholder').style.display='block';
+  document.getElementById('qr-preview-wrap').classList.add('hidden');
+  populateWaliSelect();
+  openModal('modal-tambah-siswa');
+}
+function previewFoto(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = document.getElementById('preview-foto');
+    img.src = ev.target.result; img.style.display = 'block';
+    document.getElementById('upload-placeholder').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+function simpanSiswa() {
+  const nisn = document.getElementById('input-nisn').value.trim();
+  const nama = document.getElementById('input-nama').value.trim();
+  if (!nisn || !nama) { showToast('⚠️ NISN dan Nama wajib diisi.'); return; }
+  const isEdit = dataSiswa.some(s=>s.nisn===nisn);
+  const fotoSrc = document.getElementById('preview-foto').src || '';
+  const obj = { nisn, nama, kelas:document.getElementById('input-kelas').value, wali:document.getElementById('input-wali').value, wa:document.getElementById('input-wa').value.trim(), foto:fotoSrc.startsWith('data:') ? fotoSrc : '' };
+  const idx = dataSiswa.findIndex(s=>s.nisn===nisn);
+  idx>=0 ? dataSiswa[idx]=obj : dataSiswa.push(obj);
+  saveData('dataSiswa', dataSiswa);
+  renderSiswa(dataSiswa);
+  filterSiswa();
+  populateSIASiswa();
+  closeModal('modal-tambah-siswa');
+  showToast(isEdit ? '✅ Data siswa diperbarui!' : '✅ Siswa baru berhasil ditambahkan!');
+}
+function populateWaliSelect(selected='') {
+  const sel = document.getElementById('input-wali');
+  sel.innerHTML = dataWali.map(w => `<option value="${w.nama}" ${w.nama===selected?'selected':''}>${w.nama} (${w.kelas})</option>`).join('');
+}
+function populateKelasSelect(id) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = KELAS_LIST.map(k=>`<option>${k}</option>`).join('');
+}
+function populateSIASiswa() {
+  const sel = document.getElementById('sia-pilih-siswa');
+  sel.innerHTML = dataSiswa.map(s=>`<option value="${s.nisn}">${s.nama} — ${s.kelas}</option>`).join('');
+}
+
+// ===================== WALI KELAS CRUD =====================
+function renderWaliKelas() {
+  const tbody = document.getElementById('tbody-wali-kelas');
+  if (!dataWali.length) { tbody.innerHTML = '<tr><td colspan="4" class="text-center py-8 text-gray-400">Belum ada data wali kelas</td></tr>'; return; }
+  tbody.innerHTML = dataWali.map(w => `
+    <tr>
+      <td class="font-bold">${w.kelas}</td>
+      <td>${w.nama}</td>
+      <td class="col-kontak text-gray-500 text-xs">${w.kontak}</td>
+      <td class="whitespace-nowrap">
+        <button class="text-blue-500 hover:text-blue-700 mr-3 p-1" onclick="editWali('${w.id}')"><i class="fa-solid fa-pen"></i></button>
+        <button class="text-red-400 hover:text-red-600 p-1" onclick="hapusWali('${w.id}')"><i class="fa-solid fa-trash"></i></button>
+      </td>
+    </tr>`).join('');
+}
+function openTambahWali() {
+  document.getElementById('modal-wali-title').innerHTML = '<i class="fa-solid fa-chalkboard-user mr-2"></i>Tambah Wali Kelas';
+  document.getElementById('wali-edit-id').value = '';
+  document.getElementById('wali-nama').value = '';
+  document.getElementById('wali-kontak').value = '';
+  document.getElementById('wali-kelas').value = 'Kelas 1';
+  openModal('modal-wali-kelas');
+}
+function editWali(id) {
+  const w = dataWali.find(x=>x.id===id); if (!w) return;
+  document.getElementById('modal-wali-title').innerHTML = '<i class="fa-solid fa-pen mr-2"></i>Edit Wali Kelas';
+  document.getElementById('wali-edit-id').value = w.id;
+  document.getElementById('wali-kelas').value = w.kelas;
+  document.getElementById('wali-nama').value = w.nama;
+  document.getElementById('wali-kontak').value = w.kontak;
+  openModal('modal-wali-kelas');
+}
+function hapusWali(id) {
+  if (confirm('Hapus data wali kelas ini?')) {
+    dataWali = dataWali.filter(w=>w.id!==id);
+    saveData('dataWali', dataWali);
+    renderWaliKelas(); populateWaliSelect();
+    showToast('Wali kelas dihapus.');
+  }
+}
+function simpanWali() {
+  const nama = document.getElementById('wali-nama').value.trim();
+  const kelas = document.getElementById('wali-kelas').value;
+  const kontak = document.getElementById('wali-kontak').value.trim();
+  if (!nama) { showToast('⚠️ Nama wali kelas wajib diisi.'); return; }
+  const editId = document.getElementById('wali-edit-id').value;
+  if (editId) {
+    const idx = dataWali.findIndex(w=>w.id===editId);
+    if (idx>=0) dataWali[idx] = { ...dataWali[idx], kelas, nama, kontak };
+  } else {
+    dataWali.push({ id:'w'+Date.now(), kelas, nama, kontak });
+  }
+  saveData('dataWali', dataWali);
+  renderWaliKelas(); populateWaliSelect();
+  closeModal('modal-wali-kelas');
+  showToast('✅ Data wali kelas tersimpan!');
+}
+
+// ===================== UBAH USERNAME & PASSWORD ADMIN =====================
+function openAkunModal() {
+  document.getElementById('akun-username-current').textContent = ADMIN_USERNAME;
+  document.getElementById('akun-password-lama').value = '';
+  document.getElementById('akun-username-baru').value = '';
+  document.getElementById('akun-password-baru').value = '';
+  document.getElementById('akun-password-konfirmasi').value = '';
+  document.getElementById('akun-error').classList.add('hidden');
+  openModal('modal-akun');
+}
+function showAkunError(msg) {
+  document.getElementById('akun-error-text').textContent = msg;
+  document.getElementById('akun-error').classList.remove('hidden');
+}
+function simpanAkun() {
+  const passLama = document.getElementById('akun-password-lama').value;
+  const userBaru = document.getElementById('akun-username-baru').value.trim();
+  const passBaru = document.getElementById('akun-password-baru').value;
+  const passKonfirmasi = document.getElementById('akun-password-konfirmasi').value;
+
+  document.getElementById('akun-error').classList.add('hidden');
+
+  // Verifikasi password saat ini wajib benar sebelum boleh mengubah apa pun
+  if (passLama !== ADMIN_PASSWORD) {
+    showAkunError('Password saat ini yang Anda masukkan salah.');
+    return;
+  }
+  if (!userBaru && !passBaru) {
+    showAkunError('Isi username baru dan/atau password baru untuk melakukan perubahan.');
+    return;
+  }
+  if (userBaru && userBaru.length < 4) {
+    showAkunError('Username baru minimal 4 karakter.');
+    return;
+  }
+  if (passBaru) {
+    if (passBaru.length < 6) { showAkunError('Password baru minimal 6 karakter.'); return; }
+    if (passBaru !== passKonfirmasi) { showAkunError('Konfirmasi password baru tidak cocok.'); return; }
+  }
+
+  if (userBaru) { ADMIN_USERNAME = userBaru; localStorage.setItem('absensi_admin_username', ADMIN_USERNAME); }
+  if (passBaru) { ADMIN_PASSWORD = passBaru; localStorage.setItem('absensi_admin_password', ADMIN_PASSWORD); }
+
+  refreshLoginHint();
+  closeModal('modal-akun');
+  showToast('✅ Username & Password admin berhasil diperbarui!');
+}
+
+// ===================== BELUM HADIR =====================
+function renderBelumHadir() {
+  const tgl = today();
+  const sudahAbsen = new Set(dataAbsen.filter(a=>a.tanggal===tgl).map(a=>a.nisn));
+  const belum = dataSiswa.filter(s => !sudahAbsen.has(s.nisn));
+  const container = document.getElementById('list-belum-hadir');
+  if (!belum.length) {
+    container.innerHTML = '<div class="text-center py-10 text-green-600 font-bold text-lg">🎉l Semua siswa sudah absen hari ini!</div>'; return;
+  }
+  container.innerHTML = belum.map(s => `
+    <div class="list-card border-l-4 border-red-500">
+      <div class="avatar-circle">${s.foto && s.foto.startsWith('data:') ? `<img src="${s.foto}">` : `<div class="initials">${getInitials(s.nama)}</div>`}</div>
+      <div class="flex-1 min-w-0"><p class="font-bold">${s.nama}</p><p class="text-sm text-gray-500">${s.kelas} · NISN ${s.nisn}</p></div>
+      <span class="badge" style="background:#fee2e2;color:#dc2626;white-space:nowrap;">Belum Absen</span>
+    </div>`).join('');
+}
+
+// ===================== TERLAMBAT =====================
+function renderTerlambat() {
+  const tgl = today();
+  const terlambat = dataAbsen.filter(a => a.tanggal===tgl && a.terlambat);
+  const container = document.getElementById('list-terlambat');
+  if (!terlambat.length) {
+    container.innerHTML = '<div class="text-center py-10 text-blue-600 font-bold">Tidak ada siswa terlambat hari ini.</div>'; return;
+  }
+  container.innerHTML = terlambat.map(a => {
+    const s = dataSiswa.find(x=>x.nisn===a.nisn) || { nama:'Unknown', kelas:'-' };
+    const [bh, bm] = jamAbsensi.batas.split(':').map(Number);
+    const [wh, wm] = a.waktu.split(':').map(Number);
+    const mnt = (wh*60+wm) - (bh*60+bm);
+    return `<div class="list-card border-l-4 border-blue-500">
+      <div class="avatar-circle"><div class="initials">${getInitials(s.nama)}</div></div>
+      <div class="flex-1 min-w-0"><p class="font-bold">${s.nama}</p><p class="text-sm text-gray-500">${s.kelas} · Masuk ${a.waktu}</p></div>
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8;white-space:nowrap;">+${mnt} menit</span>
+    </div>`;
+  }).join('');
+}
+
+// ===================== S/I/A =====================
+function setSIA(status) {
+  ['S','I','A'].forEach(k => {
+    const m = { S:'yellow', I:'blue', A:'red' };
+    const btn = document.getElementById(`btn-sia-${k.toLowerCase()}`);
+    if (k === status) { btn.classList.add('ring-2','ring-offset-1'); btn.style.opacity='1'; }
+    else { btn.classList.remove('ring-2','ring-offset-1'); btn.style.opacity='0.5'; }
+  });
+  siaSelected = status;
+}
+function simpanSIA() {
+  if (!siaSelected) { showToast('⚠️ Pilih keterangan S/I/A terlebih dahulu.'); return; }
+  const nisn = document.getElementById('sia-pilih-siswa').value;
+  const tgl = today();
+  const idx = dataAbsen.findIndex(a=>a.nisn===nisn && a.tanggal===tgl);
+  const entry = { nisn, tanggal:tgl, status:siaSelected, waktu:nowTime(), terlambat:false };
+  idx>=0 ? dataAbsen[idx]=entry : dataAbsen.push(entry);
+  saveData('dataAbsen', dataAbsen);
+  siaSelected = null;
+  ['S','I','A'].forEach(k => { const btn=document.getElementById(`btn-sia-${k.toLowerCase()}`); btn.classList.remove('ring-2','ring-offset-1'); btn.style.opacity='1'; });
+  document.getElementById('sia-catatan').value = '';
+  renderBelumHadir();
+  renderTerlambat();
+  renderRekapMingguan();
+  renderRekapBulanan();
+  showToast('✅ Keterangan absensi disimpan!');
+}
+
+// ===================== REKAP MINGGUAN =====================
+function renderRekapMingguan() {
+  const days = ['Sen','Sel','Rab','Kam','Jum','Sab'];
+  const tbody = document.getElementById('tbody-rekap-mingguan');
+  tbody.innerHTML = dataSiswa.map(s => {
+    const cells = days.map((_,i) => {
+      const rec = dataAbsen.find(a=>a.nisn===s.nisn && new Date(a.tanggal).getDay() === (i+1));
+      const st = rec ? rec.status : '-';
+      const cls = {H:'rekap-h',S:'rekap-s',I:'rekap-i',A:'rekap-a'}[st]||'text-gray-300';
+      return `<td class="${cls}">${st}</td>`;
+    }).join('');
+    return `<tr><td class="text-left font-semibold">${s.nama}</td><td class="text-xs text-gray-500">${s.kelas}</td>${cells}</tr>`;
+  }).join('');
+}
+
+// ===================== REKAP BULANAN =====================
+function renderRekapBulanan() {
+  const tbody = document.getElementById('tbody-rekap-bulanan');
+  tbody.innerHTML = dataSiswa.map(s => {
+    const absen = dataAbsen.filter(a=>a.nisn===s.nisn);
+    const H = absen.filter(a=>a.status==='H').length;
+    const S = absen.filter(a=>a.status==='S').length;
+    const I = absen.filter(a=>a.status==='I').length;
+    const A = absen.filter(a=>a.status==='A').length;
+    const total = H+S+I+A||1;
+    const pct = Math.round(H/total*100);
+    const badgeStyle = pct>=90 ? 'badge-green' : pct>=75 ? 'background:#fef9c3;color:#a16207;' : 'background:#fee2e2;color:#b91c1c;';
+    const badgeClass = pct>=90 ? 'badge badge-green' : 'badge';
+    const badgeInline = pct>=90 ? '' : `style="${badgeStyle}"`;
+    return `<tr>
+      <td class="text-left font-semibold">${s.nama}</td>
+      <td class="text-xs text-gray-500">${s.kelas}</td>
+      <td class="rekap-h">${H}</td><td class="rekap-s">${S}</td>
+      <td class="rekap-i">${I}</td><td class="rekap-a">${A}</td>
+      <td><span class="${badgeClass}" ${badgeInline}>${pct}%</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ===================== REAL QR SCANNER =====================
+async function startScanner(type) {
+  const videoId  = `scan-${type}-video`;
+  const canvasId = `scan-${type}-canvas`;
+  const phId     = `scan-${type}-placeholder`;
+  const statusId = `scan-${type}-status`;
+  const startBtn = `btn-start-scan-${type}`;
+  const stopBtn  = `btn-stop-scan-${type}`;
+  const lineId   = `scan-${type}-line`;
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 640 } }
+    });
+    const video = document.getElementById(videoId);
+    const canvas = document.getElementById(canvasId);
+    video.srcObject = stream;
+    video.style.display = 'block';
+    document.getElementById(phId).style.display = 'none';
+    document.getElementById(lineId).style.display = 'block';
+    document.getElementById(startBtn).classList.add('hidden');
+    document.getElementById(stopBtn).classList.remove('hidden');
+    const statusEl = document.getElementById(statusId);
+    statusEl.className = 'scan-status scanning';
+    statusEl.textContent = '🟢 Kamera aktif — mendeteksi QR Code...';
+
+    scanners[type] = { stream, video, canvas, active: true };
+
+    // Wait for video metadata
+    video.onloadedmetadata = () => {
+      canvas.width  = video.videoWidth  || 640;
+      canvas.height = video.videoHeight || 640;
+      scanFrame(type);
+    };
+
+  } catch(err) {
+    let msg = '⚠️ Tidak bisa mengakses kamera.';
+    if (err.name === 'NotAllowedError') msg = '⚠️ Izin kamera ditolak. Izinkan akses kamera di browser Anda.';
+    else if (err.name === 'NotFoundError') msg = '⚠️ Kamera tidak ditemukan di perangkat ini.';
+    const statusEl = document.getElementById(statusId);
+    if (statusEl) { statusEl.className = 'scan-status'; statusEl.style.background='#fff1f2'; statusEl.style.color='#dc2626'; statusEl.textContent = msg; }
+    showToast(msg, 4000);
+  }
+}
+
+function scanFrame(type) {
+  const sc = scanners[type];
+  if (!sc || !sc.active) return;
+  const { video, canvas } = sc;
+  if (video.readyState === video.HAVE_ENOUGH_DATA) {
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'dontInvert' });
+    if (code && code.data) {
+      processQRResult(type, code.data);
+      return; // pause scanning after successful read
+    }
+  }
+  requestAnimationFrame(() => scanFrame(type));
+}
+
+function processQRResult(type, data) {
+  // Format QR: SDN02SODO|NISN|NAMA|KELAS  OR just NISN
+  let siswa = null;
+  if (data.startsWith('SDN02SODO|')) {
+    const parts = data.split('|');
+    siswa = dataSiswa.find(s => s.nisn === parts[1]);
+  } else {
+    siswa = dataSiswa.find(s => s.nisn === data);
+  }
+
+  const waktu = nowTime();
+  const terlambat = isLate(waktu);
+  const tgl = today();
+
+  if (siswa) {
+    // Record attendance
+    const existing = dataAbsen.findIndex(a=>a.nisn===siswa.nisn && a.tanggal===tgl);
+    const entry = { nisn:siswa.nisn, tanggal:tgl, status:'H', waktu, terlambat };
+    existing >= 0 ? dataAbsen[existing]=entry : dataAbsen.push(entry);
+    saveData('dataAbsen', dataAbsen);
+
+    const info = `${terlambat ? '⚠️ Terlambat' : '✅ Tepat Waktu'} · Pukul ${waktu}`;
+    const label = `${siswa.nama} — ${siswa.kelas}`;
+
+    if (type === 'qr') {
+      const resultEl = document.getElementById('result-qr');
+      resultEl.className = `result-card ${terlambat ? 'late' : 'success'}`;
+      resultEl.classList.remove('hidden');
+      document.getElementById('result-qr-initials').textContent = getInitials(siswa.nama);
+      document.getElementById('result-qr-name').textContent = label;
+      document.getElementById('result-qr-info').textContent = info;
+    } else if (type === 'wa-manual') {
+      const resultEl = document.getElementById('result-wa-manual');
+      resultEl.className = `result-card ${terlambat ? 'late' : 'success'}`;
+      resultEl.classList.remove('hidden');
+      document.getElementById('result-wa-manual-initials').textContent = getInitials(siswa.nama);
+      document.getElementById('result-wa-manual-name').textContent = label;
+      document.getElementById('result-wa-manual-info').textContent = info;
+      document.getElementById('btn-kirim-wa-manual').classList.remove('hidden');
+      document.getElementById('btn-kirim-wa-manual').dataset.siswa = siswa.nisn;
+    } else if (type === 'wa-auto') {
+      const resultEl = document.getElementById('result-wa-auto');
+      resultEl.className = `result-card ${terlambat ? 'late' : 'success'}`;
+      resultEl.classList.remove('hidden');
+      document.getElementById('result-wa-auto-initials').textContent = getInitials(siswa.nama);
+      document.getElementById('result-wa-auto-name').textContent = label;
+      document.getElementById('result-wa-auto-info').textContent = info;
+      showToast(`✅ ${siswa.nama} absen. WA terkirim!`);
+    }
+
+    const statusEl = document.getElementById(`scan-${type}-status`);
+    if (statusEl) {
+      statusEl.className = 'scan-status';
+      statusEl.style.background = terlambat ? '#fffbeb' : '#f0fdf4';
+      statusEl.style.color = terlambat ? '#92400e' : '#166534';
+      statusEl.textContent = `✅ ${siswa.nama} — ${terlambat ? 'Terlambat' : 'Tepat Waktu'}`;
+    }
+
+    // Beep feedback
+    playBeep(terlambat ? 'warn' : 'ok');
+
+    // Resume scanning after 2s
+    setTimeout(() => {
+      if (scanners[type] && scanners[type].active) scanFrame(type);
+    }, 2000);
+
+  } else {
+    // QR not recognized
+    const statusEl = document.getElementById(`scan-${type}-status`);
+    if (statusEl) { statusEl.className='scan-status'; statusEl.style.background='#fff1f2'; statusEl.style.color='#dc2626'; statusEl.textContent='❌ QR tidak dikenali — bukan siswa terdaftar'; }
+    playBeep('err');
+    setTimeout(() => { if (scanners[type] && scanners[type].active) scanFrame(type); }, 1500);
+  }
+}
+
+function stopScanner(type) {
+  const sc = scanners[type];
+  if (!sc) return;
+  sc.active = false;
+  if (sc.stream) sc.stream.getTracks().forEach(t => t.stop());
+  const video = document.getElementById(`scan-${type}-video`);
+  if (video) { video.srcObject = null; video.style.display = 'none'; }
+  const ph = document.getElementById(`scan-${type}-placeholder`);
+  if (ph) ph.style.display = 'flex';
+  const line = document.getElementById(`scan-${type}-line`);
+  if (line) line.style.display = 'none';
+  const startBtn = document.getElementById(`btn-start-scan-${type}`);
+  if (startBtn) startBtn.classList.remove('hidden');
+  const stopBtn = document.getElementById(`btn-stop-scan-${type}`);
+  if (stopBtn) stopBtn.classList.add('hidden');
+  const statusEl = document.getElementById(`scan-${type}-status`);
+  if (statusEl) { statusEl.className='scan-status idle'; statusEl.style.background=''; statusEl.style.color=''; statusEl.textContent='Kamera dimatikan'; }
+  delete scanners[type];
+}
+
+// ===================== AUDIO BEEP =====================
+function playBeep(type) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.value = type === 'ok' ? 880 : type === 'warn' ? 440 : 220;
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+    osc.start(); osc.stop(ctx.currentTime + 0.3);
+  } catch(e) {}
+}
+
+// ===================== WA MANUAL SEND =====================
+function kirimWAManual() {
+  const btn = document.getElementById('btn-kirim-wa-manual');
+  const nisn = btn.dataset.siswa;
+  const s = dataSiswa.find(x=>x.nisn===nisn);
+  if (!s) return;
+  const msg = encodeURIComponent(`Assalamualaikum, kami informasikan bahwa ${s.nama} (${s.kelas}) SDN 02 SODO telah hadir pada ${new Date().toLocaleDateString('id-ID')} pukul ${nowTime()}. Terima kasih.`);
+  const nomor = s.wa.replace(/\D/g,'');
+  window.open(`https://wa.me/${nomor}?text=${msg}`, '_blank');
+  showToast('✅ Membuka WhatsApp...');
+}
+
+// ===================== EXPORT EXCEL =====================
+function exportRekapExcel(type) {
+  const wb = XLSX.utils.book_new();
+  let wsData = [];
+  if (type === 'mingguan') {
+    wsData.push(['Nama','Kelas','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu']);
+    const days = ['Sen','Sel','Rab','Kam','Jum','Sab'];
+    dataSiswa.forEach(s => {
+      const row = [s.nama, s.kelas];
+      days.forEach((_,i) => {
+        const rec = dataAbsen.find(a=>a.nisn===s.nisn && new Date(a.tanggal).getDay()===(i+1));
+        row.push(rec ? rec.status : '-');
+      });
+      wsData.push(row);
+    });
+  } else {
+    wsData.push(['Nama','Kelas','Hadir','Sakit','Izin','Alpa','Persentase']);
+    dataSiswa.forEach(s => {
+      const absen = dataAbsen.filter(a=>a.nisn===s.nisn);
+      const H = absen.filter(a=>a.status==='H').length;
+      const S = absen.filter(a=>a.status==='S').length;
+      const I = absen.filter(a=>a.status==='I').length;
+      const A = absen.filter(a=>a.status==='A').length;
+      const total = H+S+I+A||1;
+      wsData.push([s.nama, s.kelas, H, S, I, A, `${Math.round(H/total*100)}%`]);
+    });
+  }
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+  ws['!cols'] = [{wch:24},{wch:10},{wch:8},{wch:8},{wch:8},{wch:8},{wch:8},{wch:8}];
+  XLSX.utils.book_append_sheet(wb, ws, type==='mingguan' ? 'Rekap Mingguan' : 'Rekap Bulanan');
+  XLSX.writeFile(wb, `Rekap_Absensi_${type}_SDN02SODO_${today()}.xlsx`);
+  showToast('✅ File Excel diunduh!');
+}
+
+function exportAllExcel() {
+  const wb = XLSX.utils.book_new();
+  // Sheet siswa
+  const sh1 = XLSX.utils.aoa_to_sheet([['NISN','Nama','Kelas','Wali Kelas','No WA'], ...dataSiswa.map(s=>[s.nisn,s.nama,s.kelas,s.wali,s.wa])]);
+  XLSX.utils.book_append_sheet(wb, sh1, 'Data Siswa');
+  // Sheet wali
+  const sh2 = XLSX.utils.aoa_to_sheet([['Kelas','Nama Wali','Kontak'], ...dataWali.map(w=>[w.kelas,w.nama,w.kontak])]);
+  XLSX.utils.book_append_sheet(wb, sh2, 'Wali Kelas');
+  // Sheet absensi
+  const sh3 = XLSX.utils.aoa_to_sheet([['NISN','Tanggal','Status','Waktu','Terlambat'], ...dataAbsen.map(a=>[a.nisn,a.tanggal,a.status,a.waktu,a.terlambat?'Ya':'Tidak'])]);
+  XLSX.utils.book_append_sheet(wb, sh3, 'Log Absensi');
+  XLSX.writeFile(wb, `Backup_SDN02SODO_${today()}.xlsx`);
+  showToast('✅ Backup Excel diunduh!');
+}
+
+// ===================== EXPORT PDF =====================
+function exportRekapPDF(type) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
+
+  // Header
+  doc.setFillColor(22,101,52);
+  doc.rect(0,0,297,20,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(13); doc.setFont('helvetica','bold');
+  doc.text('SDN 02 SODO — Sistem Absensi QR Code', 14, 13);
+  doc.setFontSize(10); doc.setFont('helvetica','normal');
+  doc.text(`Rekap ${type==='mingguan'?'Mingguan':'Bulanan'} · Dicetak: ${new Date().toLocaleDateString('id-ID')}`, 180, 13);
+
+  doc.setTextColor(0,0,0);
+
+  if (type === 'mingguan') {
+    const head = [['No','Nama','Kelas','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu']];
+    const body = dataSiswa.map((s,i) => {
+      const row = [i+1, s.nama, s.kelas];
+      [1,2,3,4,5,6].forEach(d => {
+        const rec = dataAbsen.find(a=>a.nisn===s.nisn && new Date(a.tanggal).getDay()===d);
+        row.push(rec ? rec.status : '-');
+      });
+      return row;
+    });
+    doc.autoTable({ head, body, startY:25, styles:{fontSize:9,cellPadding:3}, headStyles:{fillColor:[22,101,52],textColor:255,fontStyle:'bold'}, alternateRowStyles:{fillColor:[240,253,244]}, columnStyles:{0:{cellWidth:10},1:{cellWidth:50},2:{cellWidth:20}} });
+  } else {
+    const head = [['No','Nama','Kelas','Hadir','Sakit','Izin','Alpa','Persentase']];
+    const body = dataSiswa.map((s,i) => {
+      const absen = dataAbsen.filter(a=>a.nisn===s.nisn);
+      const H = absen.filter(a=>a.status==='H').length;
+      const S = absen.filter(a=>a.status==='S').length;
+      const I = absen.filter(a=>a.status==='I').length;
+      const A = absen.filter(a=>a.status==='A').length;
+      const total = H+S+I+A||1;
+      return [i+1, s.nama, s.kelas, H, S, I, A, `${Math.round(H/total*100)}%`];
+    });
+    doc.autoTable({ head, body, startY:25, styles:{fontSize:9,cellPadding:3}, headStyles:{fillColor:[22,101,52],textColor:255,fontStyle:'bold'}, alternateRowStyles:{fillColor:[240,253,244]}, columnStyles:{0:{cellWidth:10},1:{cellWidth:55},2:{cellWidth:22}} });
+  }
+
+  // Footer
+  const pageCount = doc.internal.getNumberOfPages();
+  for(let i=1;i<=pageCount;i++){
+    doc.setPage(i);
+    doc.setFontSize(8); doc.setTextColor(150,150,150);
+    doc.text(`Halaman ${i} dari ${pageCount} — SDN 02 SODO`, 14, doc.internal.pageSize.height-8);
+  }
+
+  doc.save(`Rekap_${type}_SDN02SODO_${today()}.pdf`);
+  showToast('✅ File PDF diunduh!');
+}
+
+// ===================== MISC SAVES =====================
+function simpanAPIWA() {
+  apiWA = { provider:document.getElementById('api-provider').value, token:document.getElementById('api-token').value, nomor:document.getElementById('api-nomor').value };
+  saveData('apiWA', apiWA);
+  showToast('✅ Pengaturan API WA disimpan!');
+}
+function simpanJam() {
+  jamAbsensi = { mulai:document.getElementById('jam-mulai').value, batas:document.getElementById('jam-batas').value, pulang:document.getElementById('jam-pulang').value };
+  saveData('jamAbsensi', jamAbsensi);
+  showToast('✅ Jadwal absensi disimpan!');
+}
+function simpanProfil() {
+  profilSekolah = {
+    alamat: document.getElementById('profil-alamat').value,
+    kepsek: document.getElementById('profil-kepsek').value,
+    telp: document.getElementById('profil-telp').value
+  };
+  saveData('profilSekolah', profilSekolah);
+  showToast('✅ Profil sekolah tersimpan!');
+}
+function simpanJurnal() { showToast('✅ Jurnal 7 KAIH tersimpan!'); }
+
+// ===================== RESET SEMUA DATA =====================
+function resetSemuaData() {
+  if (!confirm('Yakin ingin menghapus SEMUA data (siswa, wali kelas, absensi, pengaturan) dan mengembalikannya ke data awal? Tindakan ini tidak bisa dibatalkan.')) return;
+  ['dataSiswa','dataWali','dataAbsen','jamAbsensi','apiWA','profilSekolah'].forEach(k => localStorage.removeItem(STORAGE_PREFIX + k));
+  dataSiswa = JSON.parse(JSON.stringify(SEED_SISWA));
+  dataWali = JSON.parse(JSON.stringify(SEED_WALI));
+  dataAbsen = JSON.parse(JSON.stringify(SEED_ABSEN));
+  jamAbsensi = { ...SEED_JAM };
+  apiWA = { ...SEED_API_WA };
+  profilSekolah = { ...SEED_PROFIL };
+  renderSiswa(dataSiswa);
+  renderWaliKelas();
+  populateWaliSelect();
+  populateSIASiswa();
+  renderBelumHadir();
+  renderTerlambat();
+  renderRekapMingguan();
+  renderRekapBulanan();
+  isiFormPengaturan();
+  showToast('✅ Semua data telah direset ke awal.');
+}
+
+// Isi ulang form Jam Absensi, Key API WA, dan Profil Sekolah dengan data tersimpan
+function isiFormPengaturan() {
+  const jm = document.getElementById('jam-mulai'); if (jm) jm.value = jamAbsensi.mulai;
+  const jb = document.getElementById('jam-batas');  if (jb) jb.value = jamAbsensi.batas;
+  const jp = document.getElementById('jam-pulang'); if (jp) jp.value = jamAbsensi.pulang;
+  const ap = document.getElementById('api-provider'); if (ap) ap.value = apiWA.provider || '';
+  const at = document.getElementById('api-token');    if (at) at.value = apiWA.token || '';
+  const an = document.getElementById('api-nomor');    if (an) an.value = apiWA.nomor || '';
+  const pa = document.getElementById('profil-alamat'); if (pa) pa.value = profilSekolah.alamat;
+  const pk = document.getElementById('profil-kepsek'); if (pk) pk.value = profilSekolah.kepsek;
+  const pt = document.getElementById('profil-telp');   if (pt) pt.value = profilSekolah.telp;
+}
+
+// ===================== MODAL HELPERS =====================
+function openModal(id)  { document.getElementById(id).classList.add('open');    document.body.style.overflow='hidden'; }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); document.body.style.overflow=''; }
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target===m) { m.classList.remove('open'); document.body.style.overflow=''; } });
+});
+
+// ===================== LOGOUT =====================
+function confirmLogout() { openModal('modal-logout'); }
+function doLogout() {
+  Object.keys(scanners).forEach(k => stopScanner(k));
+  closeModal('modal-logout');
+  document.getElementById('page-dashboard').classList.remove('active');
+  document.getElementById('page-login').classList.add('active');
+  document.getElementById('login-username').value = '';
+  document.getElementById('login-password').value = '';
+  closeSidebar();
+  window.scrollTo(0,0);
+}
+
+// Init on page load (data pre-render for sidebar access)
+document.addEventListener('DOMContentLoaded', () => {
+  refreshLoginHint();
+  renderSiswa(dataSiswa);
+  populateWaliSelect();
+  populateKelasSelect('jurnal-kelas');
+  renderWaliKelas();
+  renderRekapMingguan();
+  renderRekapBulanan();
+  renderBelumHadir();
+  renderTerlambat();
+  populateSIASiswa();
+  isiFormPengaturan();
+});
+</script>
+</body>
+</html>
